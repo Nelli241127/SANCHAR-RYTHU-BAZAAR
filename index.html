@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Transaction Tracker with Storage & Clear</title>
+    <style>
+        table, th, td {
+            border: 1px solid black;
+            border-collapse: collapse;
+            padding: 5px;
+        }
+        th {
+            background: lightgray;
+        }
+        button.clearBtn {
+            background-color: red;
+            color: white;
+            border: none;
+            padding: 3px 6px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <h2 id="total">Total Amount: 0</h2>
+
+    <input type="text" id="nameInput" placeholder="Enter Name">
+    <input type="number" id="creditInput" placeholder="Credit Amount">
+    <button type="button" id="creditBtn">CREDIT</button>
+
+    <input type="number" id="debitInput" placeholder="Debit Amount">
+    <button type="button" id="debitBtn">DEBIT</button>
+
+    <h3>Transaction History</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Type</th>
+                <th>Amount</th>
+            </tr>
+        </thead>
+        <tbody id="transactionTable"></tbody>
+    </table>
+
+    <h3>Person-wise Summary</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Total Credit</th>
+                <th>Total Debit</th>
+                <th>Balance</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody id="summaryTable"></tbody>
+    </table>
+
+    <script>
+        let totalAmount = 0;
+        let personSummary = {};
+        let transactions = [];
+
+        // DOM elements
+        const h2Tag = document.getElementById("total");
+        const nameInput = document.getElementById("nameInput");
+        const creditInput = document.getElementById("creditInput");
+        const debitInput = document.getElementById("debitInput");
+        const creditBtn = document.getElementById("creditBtn");
+        const debitBtn = document.getElementById("debitBtn");
+        const transactionTable = document.getElementById("transactionTable");
+        const summaryTable = document.getElementById("summaryTable");
+
+        // Load data from localStorage
+        function loadData() {
+            const savedTransactions = localStorage.getItem("transactions");
+            const savedSummary = localStorage.getItem("personSummary");
+            const savedTotal = localStorage.getItem("totalAmount");
+
+            if (savedTransactions) transactions = JSON.parse(savedTransactions);
+            if (savedSummary) personSummary = JSON.parse(savedSummary);
+            if (savedTotal) totalAmount = Number(savedTotal);
+
+            updateTotal();
+            renderTransactions();
+            renderSummary();
+        }
+
+        // Save data to localStorage
+        function saveData() {
+            localStorage.setItem("transactions", JSON.stringify(transactions));
+            localStorage.setItem("personSummary", JSON.stringify(personSummary));
+            localStorage.setItem("totalAmount", totalAmount);
+        }
+
+        // Update total amount display
+        function updateTotal() {
+            h2Tag.innerText = `Total Amount: ${totalAmount}`;
+        }
+
+        // Render transaction history table
+        function renderTransactions() {
+            transactionTable.innerHTML = "";
+            transactions.forEach(tran => {
+                const row = document.createElement("tr");
+                row.innerHTML = `<td>${tran.name}</td><td>${tran.type}</td><td>${tran.amount}</td>`;
+                transactionTable.appendChild(row);
+            });
+        }
+
+        // Render person-wise summary table with Clear buttons for zero balance
+        function renderSummary() {
+            summaryTable.innerHTML = "";
+            for (let name in personSummary) {
+                const data = personSummary[name];
+                const balance = data.credit - data.debit;
+
+                const row = document.createElement("tr");
+                row.innerHTML = `
+                    <td>${name}</td>
+                    <td>${data.credit}</td>
+                    <td>${data.debit}</td>
+                    <td>${balance}</td>
+                    <td>${balance === 0 ? '<button class="clearBtn">Clear</button>' : ''}</td>
+                `;
+
+                if (balance === 0) {
+                    const clearBtn = row.querySelector(".clearBtn");
+                    clearBtn.addEventListener("click", () => {
+                        // Remove person from summary
+                        delete personSummary[name];
+
+                        // Remove their transactions
+                        transactions = transactions.filter(tran => tran.name !== name);
+
+                        // Save changes and re-render tables
+                        saveData();
+                        renderTransactions();
+                        renderSummary();
+                    });
+                }
+
+                summaryTable.appendChild(row);
+            }
+        }
+
+        // Add transaction
+        function addTransaction(name, type, amount) {
+            if (!personSummary[name]) personSummary[name] = { credit: 0, debit: 0 };
+            if (type === "CREDIT") personSummary[name].credit += amount;
+            else personSummary[name].debit += amount;
+
+            transactions.push({ name, type, amount });
+
+            renderTransactions();
+            renderSummary();
+            saveData();
+        }
+
+        // Event listeners
+        creditBtn.addEventListener("click", function () {
+            const name = nameInput.value.trim();
+            const amount = Number(creditInput.value);
+            if (!name || amount <= 0) {
+                alert("Enter valid name and amount");
+                return;
+            }
+            totalAmount += amount;
+            updateTotal();
+            addTransaction(name, "CREDIT", amount);
+            nameInput.value = "";
+            creditInput.value = "";
+        });
+
+        debitBtn.addEventListener("click", function () {
+            const name = nameInput.value.trim();
+            const amount = Number(debitInput.value);
+            if (!name || amount <= 0) {
+                alert("Enter valid name and amount");
+                return;
+            }
+            totalAmount -= amount;
+            updateTotal();
+            addTransaction(name, "DEBIT", amount);
+            nameInput.value = "";
+            debitInput.value = "";
+        });
+
+        // Initial load
+        loadData();
+    </script>
+
+</body>
+</html>
